@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Face Scan — Attendance</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-primary:      #050505;
+            --bg-secondary:    #0c0c0c;
+            --bg-card:         #131313;
+            --bg-card-hover:   #1a1a1a;
+            --accent:          #ff3a4a;
+            --accent-bright:   #ff5a68;
+            --accent-glow:     rgba(255, 58, 74, 0.4);
+            --text-primary:    #ffffff;
+            --text-secondary:  #b8b8b8;
+            --text-muted:      #888888;
+            --border-color:    #333333;
+            --present:         #00ff88;
+            --present-dim:     #00d970;
+            --present-bg:      rgba(0, 255, 136, 0.12);
+            --present-border:  rgba(35, 61, 49, 0.5);
+            --present-glow:    rgba(0, 255, 136, 0.4);
+            --absent:          #ff4466;
+            --absent-bg:       rgba(255, 68, 102, 0.12);
+            --absent-border:   rgba(255, 68, 102, 0.5);
+            --absent-glow:     rgba(255, 68, 102, 0.4);
+            --energon-blue:    #00e5ff;
+            --energon-glow:    rgba(0, 229, 255, 0.35);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            line-height: 1.6;
+        }
+
+        .face-section {
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 30px 20px;
+        }
+
+        /* ── HEADER ── */
+        .section-header { text-align: center; margin-bottom: 30px; }
+        .section-title  { font-size: 2rem; font-weight: 800; margin-bottom: 8px; }
+        .section-title span {
+            background: linear-gradient(135deg, #ff3a4a, #ff7a85);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .section-subtitle { color: var(--text-secondary); font-size: 0.9rem; }
+
+        /* ── MODELS LOADING ── */
+        .models-loading {
+            display: none;
+            align-items: center;
+            gap: 12px;
+            padding: 14px 18px;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 14px;
+            margin-bottom: 18px;
+            font-size: 0.84rem;
+            color: var(--text-muted);
+        }
+        .models-loading.visible { display: flex; }
+        .spinner {
+            width: 18px; height: 18px;
+            border: 2px solid var(--border-color);
+            border-top-color: var(--accent);
+            border-radius: 50%;
+            animation: spin 0.7s linear infinite;
+            flex-shrink: 0;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* ── NO FACE NOTICE ── */
+        .notice {
+            display: none;
+            background: rgba(255,58,74,0.08);
+            border: 1px solid rgba(255,58,74,0.3);
+            border-radius: 14px;
+            padding: 16px 18px;
+            font-size: 0.84rem;
+            color: var(--text-secondary);
+            line-height: 1.7;
+            margin-bottom: 18px;
+        }
+        .notice.visible { display: block; }
+        .notice strong { color: var(--accent); }
+
+        /* ── RESULT CARD ── */
+        .result-card {
+            display: none;
+            align-items: center;
+            gap: 16px;
+            padding: 18px 20px;
+            background: var(--bg-card);
+            border: 2px solid var(--border-color);
+            border-radius: 16px;
+            margin-bottom: 18px;
+            animation: fadeUp 0.3s ease;
+        }
+        .result-card.visible    { display: flex; }
+        .result-card.present-c  { border-color: var(--present-border); background: var(--present-bg); box-shadow: 0 0 25px rgba(0,255,136,0.08); }
+        .result-card.absent-c   { border-color: var(--absent-border);  background: var(--absent-bg);  box-shadow: 0 0 25px rgba(255,68,102,0.08); }
+        .result-card.already-c  { border-color: rgba(0,229,255,0.4);   background: rgba(0,229,255,0.06); box-shadow: 0 0 25px rgba(0,229,255,0.08); }
+        @keyframes fadeUp { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+
+        .result-avatar {
+            width: 52px; height: 52px; flex-shrink: 0;
+            border-radius: 12px;
+            display: flex; align-items: center; justify-content: center;
+            font-weight: 700; font-size: 1.3rem;
+            background: linear-gradient(135deg, var(--accent), #ff7a85);
+            color: white;
+            box-shadow: 0 4px 20px var(--accent-glow);
+        }
+        .result-avatar.av-green {
+            background: linear-gradient(135deg, var(--present-dim), var(--present));
+            color: #003d22;
+            box-shadow: 0 4px 20px var(--present-glow);
+        }
+        .result-avatar.av-blue {
+            background: linear-gradient(135deg, #0080ff, var(--energon-blue));
+            color: #000;
+            box-shadow: 0 4px 20px var(--energon-glow);
+        }
+
+        .result-info  { flex: 1; }
+        .result-name  { font-size: 1.1rem; font-weight: 700; margin-bottom: 3px; }
+        .present-c .result-name { color: var(--present); }
+        .absent-c  .result-name { color: var(--absent); }
+        .already-c .result-name { color: var(--energon-blue); }
+        .result-sub   { font-size: 0.78rem; color: var(--text-muted); }
+
+        .result-badge {
+            padding: 8px 14px;
+            border-radius: 10px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            flex-shrink: 0;
+        }
+        .badge-ok     { background: linear-gradient(135deg, var(--present), var(--present-dim)); color: #003d22; box-shadow: 0 4px 14px var(--present-glow); }
+        .badge-no     { background: linear-gradient(135deg, var(--absent), #ff2a50); color: white; box-shadow: 0 4px 14px var(--absent-glow); }
+        .badge-already{ background: rgba(0,229,255,0.12); color: var(--energon-blue); border: 1px solid rgba(0,229,255,0.35); }
+
+        /* ── CAMERA CARD ── */
+        .camera-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 20px;
+            overflow: hidden;
+            margin-bottom: 18px;
+        }
+
+        .camera-wrap {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 4/3;
+            background: var(--bg-secondary);
+            overflow: hidden;
+        }
+
+        #faceVideo {
+            width: 100%; height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+        #faceCanvas {
+            position: absolute; top:0; left:0;
+            width: 100%; height: 100%;
+            pointer-events: none;
+        }
+
+        /* Oval guide drawn on canvas via JS */
+
+        /* Idle overlay */
+        .idle-overlay {
+            position: absolute; inset:0;
+            display: flex; flex-direction: column;
+            align-items: center; justify-content: center;
+            gap: 14px;
+            background: var(--bg-secondary);
+        }
+        .idle-icon {
+            width: 70px; height: 70px;
+            border-radius: 50%;
+            background: var(--bg-card);
+            border: 2px solid var(--border-color);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 2rem;
+        }
+        .idle-text { font-size: 0.78rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.12em; font-weight: 500; }
+        .idle-overlay.hidden { display: none; }
+
+        /* ── STATUS BAR ── */
+        .status-bar {
+            padding: 14px 20px;
+            display: flex; align-items: center; gap: 12px;
+            border-top: 1px solid var(--border-color);
+            min-height: 52px;
+        }
+        .status-dot {
+            width: 8px; height: 8px;
+            border-radius: 50%;
+            flex-shrink: 0;
+            background: var(--text-muted);
+            transition: all 0.3s;
+        }
+        .status-bar.scanning .status-dot { background: var(--accent);  box-shadow: 0 0 10px var(--accent-glow);   animation: pulse 1s infinite; }
+        .status-bar.found    .status-dot { background: var(--present); box-shadow: 0 0 10px var(--present-glow); }
+        .status-bar.fail     .status-dot { background: var(--absent);  box-shadow: 0 0 10px var(--absent-glow); }
+        @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.35} }
+
+        #statusMsg { font-size: 0.84rem; color: var(--text-secondary); font-weight: 500; transition: color 0.3s; }
+        .status-bar.found    #statusMsg { color: var(--present); }
+        .status-bar.fail     #statusMsg { color: var(--absent);  }
+        .status-bar.scanning #statusMsg { color: var(--text-secondary); }
+
+        /* ── BUTTONS ── */
+        .btn-row { display: flex; gap: 12px; }
+        .btn {
+            flex: 1;
+            padding: 14px 20px;
+            border-radius: 14px;
+            font-family: 'Inter', sans-serif;
+            font-size: 0.88rem;
+            font-weight: 700;
+            cursor: pointer;
+            border: none;
+            display: flex; align-items: center; justify-content: center; gap: 8px;
+            transition: all 0.3s ease;
+        }
+        .btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none !important; box-shadow: none !important; }
+
+        .btn-start {
+            background: linear-gradient(135deg, var(--accent), var(--accent-bright));
+            color: white;
+            box-shadow: 0 4px 20px var(--accent-glow);
+        }
+        .btn-start:not(:disabled):hover { transform: translateY(-2px); box-shadow: 0 8px 28px var(--accent-glow); }
+
+        .btn-stop {
+            background: var(--bg-card);
+            color: var(--text-secondary);
+            border: 1px solid var(--border-color);
+        }
+        .btn-stop:not(:disabled):hover { border-color: var(--accent); color: var(--accent); }
+
+        /* ── TOAST ── */
+        .toast {
+            position: fixed; bottom: 28px; left: 50%;
+            transform: translateX(-50%) translateY(80px);
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 14px 24px;
+            font-size: 0.88rem; font-weight: 600;
+            display: flex; align-items: center; gap: 10px;
+            opacity: 0;
+            transition: all 0.4s ease;
+            z-index: 9999;
+            pointer-events: none;
+            box-shadow: 0 8px 30px rgba(0,0,0,0.5);
+        }
+        .toast.show    { transform: translateX(-50%) translateY(0); opacity: 1; }
+        .toast.success { border-color: var(--present-border); color: var(--present); }
+        .toast.error   { border-color: var(--absent-border);  color: var(--absent);  }
+        .toast.info    { border-color: rgba(0,229,255,0.4);   color: var(--energon-blue); }
+
+        @media (max-width: 480px) {
+            .section-title { font-size: 1.6rem; }
+            .btn { font-size: 0.82rem; padding: 12px 14px; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="face-section">
+
+    <header class="section-header">
+        <h1 class="section-title">Face <span>Attendance</span></h1>
+        <p class="section-subtitle">Place your face inside the oval — attendance saves the moment a match is found</p>
+    </header>
+
+    <!-- MODELS LOADING -->
+    <div class="models-loading" id="modelsLoading">
+        <div class="spinner"></div>
+        <span id="modelsText">Loading AI models…</span>
+    </div>
+
+    <!-- NO FACE DATA NOTICE -->
+    <div class="notice" id="noFaceNotice">
+        ⚠️ <strong>No face data found.</strong> Register members with face photos in the Members section first. Once faces are registered they will be recognised here automatically.
+    </div>
+
+    <!-- RESULT CARD -->
+    <div class="result-card" id="resultCard">
+        <div class="result-avatar" id="resultAvatar">?</div>
+        <div class="result-info">
+            <div class="result-name" id="resultName">—</div>
+            <div class="result-sub"  id="resultSub">—</div>
+        </div>
+        <span class="result-badge" id="resultBadge">—</span>
+    </div>
+
+    <!-- CAMERA CARD -->
+    <div class="camera-card">
+        <div class="camera-wrap">
+            <div class="idle-overlay" id="idleOverlay">
+                <div class="idle-icon">📷</div>
+                <div class="idle-text">Camera Offline</div>
+            </div>
+            <video id="faceVideo" autoplay muted playsinline></video>
+            <canvas id="faceCanvas"></canvas>
+
+        </div>
+        <div class="status-bar" id="statusBar">
+            <div class="status-dot"></div>
+            <span id="statusMsg">Click Start Camera to begin</span>
+        </div>
+    </div>
+
+    <!-- BUTTONS -->
+    <div class="btn-row">
+        <button class="btn btn-start" id="btnStart">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+            Start Camera
+        </button>
+        <button class="btn btn-stop" id="btnStop" disabled>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="3" width="18" height="18" rx="2"/></svg>
+            Stop
+        </button>
+    </div>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- face-api.js CDN -->
+<script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.js"></script>
+
+<script type="module" src="Members_Section.js"></script>
+</body>
+</html>
